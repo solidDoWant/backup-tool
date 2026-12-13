@@ -4,7 +4,6 @@ package core
 
 import (
 	contexts "github.com/solidDoWant/backup-tool/pkg/contexts"
-	batchv1 "k8s.io/api/batch/v1"
 	discoveryv1 "k8s.io/api/discovery/v1"
 
 	io "io"
@@ -864,29 +863,29 @@ func (_c *MockClientInterface_SetCommonLabels_Call) RunAndReturn(run func(map[st
 	return _c
 }
 
-// WaitForJobCompletion provides a mock function with given fields: ctx, namespace, name, opts
-func (_m *MockClientInterface) WaitForJobCompletion(ctx *contexts.Context, namespace string, name string, opts WaitForJobCompletionOpts) (*batchv1.Job, error) {
-	ret := _m.Called(ctx, namespace, name, opts)
+// WaitForInitContainerCompletion provides a mock function with given fields: ctx, namespace, opts
+func (_m *MockClientInterface) WaitForInitContainerCompletion(ctx *contexts.Context, namespace string, opts WaitForInitContainerCompletionOpts) (*v1.Pod, error) {
+	ret := _m.Called(ctx, namespace, opts)
 
 	if len(ret) == 0 {
-		panic("no return value specified for WaitForJobCompletion")
+		panic("no return value specified for WaitForInitContainerCompletion")
 	}
 
-	var r0 *batchv1.Job
+	var r0 *v1.Pod
 	var r1 error
-	if rf, ok := ret.Get(0).(func(*contexts.Context, string, string, WaitForJobCompletionOpts) (*batchv1.Job, error)); ok {
-		return rf(ctx, namespace, name, opts)
+	if rf, ok := ret.Get(0).(func(*contexts.Context, string, WaitForInitContainerCompletionOpts) (*v1.Pod, error)); ok {
+		return rf(ctx, namespace, opts)
 	}
-	if rf, ok := ret.Get(0).(func(*contexts.Context, string, string, WaitForJobCompletionOpts) *batchv1.Job); ok {
-		r0 = rf(ctx, namespace, name, opts)
+	if rf, ok := ret.Get(0).(func(*contexts.Context, string, WaitForInitContainerCompletionOpts) *v1.Pod); ok {
+		r0 = rf(ctx, namespace, opts)
 	} else {
 		if ret.Get(0) != nil {
-			r0 = ret.Get(0).(*batchv1.Job)
+			r0 = ret.Get(0).(*v1.Pod)
 		}
 	}
 
-	if rf, ok := ret.Get(1).(func(*contexts.Context, string, string, WaitForJobCompletionOpts) error); ok {
-		r1 = rf(ctx, namespace, name, opts)
+	if rf, ok := ret.Get(1).(func(*contexts.Context, string, WaitForInitContainerCompletionOpts) error); ok {
+		r1 = rf(ctx, namespace, opts)
 	} else {
 		r1 = ret.Error(1)
 	}
@@ -894,33 +893,32 @@ func (_m *MockClientInterface) WaitForJobCompletion(ctx *contexts.Context, names
 	return r0, r1
 }
 
-// MockClientInterface_WaitForJobCompletion_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'WaitForJobCompletion'
-type MockClientInterface_WaitForJobCompletion_Call struct {
+// MockClientInterface_WaitForInitContainerCompletion_Call is a *mock.Call that shadows Run/Return methods with type explicit version for method 'WaitForInitContainerCompletion'
+type MockClientInterface_WaitForInitContainerCompletion_Call struct {
 	*mock.Call
 }
 
-// WaitForJobCompletion is a helper method to define mock.On call
+// WaitForInitContainerCompletion is a helper method to define mock.On call
 //   - ctx *contexts.Context
 //   - namespace string
-//   - name string
-//   - opts WaitForJobCompletionOpts
-func (_e *MockClientInterface_Expecter) WaitForJobCompletion(ctx interface{}, namespace interface{}, name interface{}, opts interface{}) *MockClientInterface_WaitForJobCompletion_Call {
-	return &MockClientInterface_WaitForJobCompletion_Call{Call: _e.mock.On("WaitForJobCompletion", ctx, namespace, name, opts)}
+//   - opts WaitForInitContainerCompletionOpts
+func (_e *MockClientInterface_Expecter) WaitForInitContainerCompletion(ctx interface{}, namespace interface{}, opts interface{}) *MockClientInterface_WaitForInitContainerCompletion_Call {
+	return &MockClientInterface_WaitForInitContainerCompletion_Call{Call: _e.mock.On("WaitForInitContainerCompletion", ctx, namespace, opts)}
 }
 
-func (_c *MockClientInterface_WaitForJobCompletion_Call) Run(run func(ctx *contexts.Context, namespace string, name string, opts WaitForJobCompletionOpts)) *MockClientInterface_WaitForJobCompletion_Call {
+func (_c *MockClientInterface_WaitForInitContainerCompletion_Call) Run(run func(ctx *contexts.Context, namespace string, opts WaitForInitContainerCompletionOpts)) *MockClientInterface_WaitForInitContainerCompletion_Call {
 	_c.Call.Run(func(args mock.Arguments) {
-		run(args[0].(*contexts.Context), args[1].(string), args[2].(string), args[3].(WaitForJobCompletionOpts))
+		run(args[0].(*contexts.Context), args[1].(string), args[2].(WaitForInitContainerCompletionOpts))
 	})
 	return _c
 }
 
-func (_c *MockClientInterface_WaitForJobCompletion_Call) Return(_a0 *batchv1.Job, _a1 error) *MockClientInterface_WaitForJobCompletion_Call {
+func (_c *MockClientInterface_WaitForInitContainerCompletion_Call) Return(_a0 *v1.Pod, _a1 error) *MockClientInterface_WaitForInitContainerCompletion_Call {
 	_c.Call.Return(_a0, _a1)
 	return _c
 }
 
-func (_c *MockClientInterface_WaitForJobCompletion_Call) RunAndReturn(run func(*contexts.Context, string, string, WaitForJobCompletionOpts) (*batchv1.Job, error)) *MockClientInterface_WaitForJobCompletion_Call {
+func (_c *MockClientInterface_WaitForInitContainerCompletion_Call) RunAndReturn(run func(*contexts.Context, string, WaitForInitContainerCompletionOpts) (*v1.Pod, error)) *MockClientInterface_WaitForInitContainerCompletion_Call {
 	_c.Call.Return(run)
 	return _c
 }
