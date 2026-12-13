@@ -19,7 +19,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	mock "github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
-	batchv1 "k8s.io/api/batch/v1"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
@@ -975,12 +975,16 @@ func TestWaitForCloneRecovery(t *testing.T) {
 		assert.Equal(t, want, got)
 	})
 
-	t.Run("target time, recovery job completes then cluster becomes ready", func(t *testing.T) {
+	t.Run("target time, recovery completes then cluster becomes ready", func(t *testing.T) {
 		p := newMockProvider(t)
 		ctx := th.NewTestContext()
 		want := readyCluster(clusterName)
-		// The recovery Job is selected (by an empty name) via the cluster + jobRole labels.
-		p.coreClient.EXPECT().WaitForJobCompletion(mock.Anything, namespace, "", core.WaitForJobCompletionOpts{LabelSelector: "cnpg.io/cluster=new-cluster,cnpg.io/jobRole"}).Return(&batchv1.Job{}, nil)
+		// The instance pod is selected via the cluster + podRole labels, and its bootstrap init container watched.
+		p.coreClient.EXPECT().WaitForInitContainerCompletion(mock.Anything, namespace, core.WaitForInitContainerCompletionOpts{
+			LabelSelector: "cnpg.io/cluster=new-cluster,cnpg.io/podRole=instance",
+			ContainerName: "bootstrap-instance",
+			MaxFailures:   recoveryAttempts,
+		}).Return(&corev1.Pod{}, nil)
 		p.cnpgClient.EXPECT().WaitForReadyCluster(mock.Anything, namespace, clusterName, mock.Anything).Return(want, nil)
 
 		got, err := p.waitForCloneRecovery(ctx, namespace, clusterName, targetOpts)
@@ -988,19 +992,19 @@ func TestWaitForCloneRecovery(t *testing.T) {
 		assert.Equal(t, want, got)
 	})
 
-	t.Run("target time, recovery job fails returns ErrRecoveryTargetNotReached", func(t *testing.T) {
+	t.Run("target time, recovery fails returns ErrRecoveryTargetNotReached", func(t *testing.T) {
 		p := newMockProvider(t)
 		ctx := th.NewTestContext()
-		p.coreClient.EXPECT().WaitForJobCompletion(mock.Anything, namespace, mock.Anything, mock.Anything).Return(nil, core.ErrJobFailed)
+		p.coreClient.EXPECT().WaitForInitContainerCompletion(mock.Anything, namespace, mock.Anything).Return(nil, core.ErrInitContainerFailed)
 
 		_, err := p.waitForCloneRecovery(ctx, namespace, clusterName, targetOpts)
 		assert.ErrorIs(t, err, ErrRecoveryTargetNotReached)
 	})
 
-	t.Run("target time, recovery job wait error propagates", func(t *testing.T) {
+	t.Run("target time, recovery wait error propagates", func(t *testing.T) {
 		p := newMockProvider(t)
 		ctx := th.NewTestContext()
-		p.coreClient.EXPECT().WaitForJobCompletion(mock.Anything, namespace, mock.Anything, mock.Anything).Return(nil, assert.AnError)
+		p.coreClient.EXPECT().WaitForInitContainerCompletion(mock.Anything, namespace, mock.Anything).Return(nil, assert.AnError)
 
 		_, err := p.waitForCloneRecovery(ctx, namespace, clusterName, targetOpts)
 		require.Error(t, err)

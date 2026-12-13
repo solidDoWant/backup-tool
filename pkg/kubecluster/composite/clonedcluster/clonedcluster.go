@@ -24,11 +24,23 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 )
 
-// ErrRecoveryTargetNotReached indicates a targetTime recovery's Job exhausted its retries without
+// ErrRecoveryTargetNotReached indicates a targetTime recovery exhausted its retries without
 // reaching the target, so the source had no WAL at or after the target (an idle database) and the
 // target is unreachable from archived WAL. The clone should instead be recovered to the backup's
 // consistency point (targetImmediate).
 var ErrRecoveryTargetNotReached = errors.New("recovery target not reachable from archived WAL")
+
+const (
+	// bootstrapContainerName is the init container that bootstraps (here: recovers) a new CNPG
+	// instance, as of CNPG 1.31. It mirrors specs.BootstrapWorkContainerName.
+	bootstrapContainerName = "bootstrap-instance"
+	// recoveryAttempts is how many times the bootstrap init container may fail before the recovery
+	// target is deemed unreachable. It matches the seven attempts of the Kubernetes default Job
+	// backoffLimit (6) that CNPG's recovery Job used before 1.31. With the kubelet's restart backoff
+	// (10s doubling, capped at 5m), the attempts span about ten minutes, long enough to wait out the
+	// source's archive_timeout.
+	recoveryAttempts = 7
+)
 
 type ClonedClusterInterface interface {
 	GetCredentials(servingCertMountDirectory, clientCertMountDirectory string) postgres.Credentials
@@ -408,30 +420,35 @@ func (p *Provider) createClonedClusterCertificate(ctx *contexts.Context, namespa
 
 // waitForCloneRecovery waits for the cloned cluster to become ready, watching the API server rather
 // than polling. When recovering to a wall-clock target, recovery may not reach it (an idle source),
-// so it watches the recovery Job to its terminal outcome:
-//   - The Job retries (its backoffLimit window) long enough to wait out the source's archive_timeout,
-//     so it completes once an attempt reaches the target; the instance is then promoted and the
-//     cluster becomes ready.
-//   - It fails once it has exhausted its retries without reaching the target, meaning the target is
-//     unreachable from archived WAL (an idle source), so this returns ErrRecoveryTargetNotReached and
-//     the caller falls back to the consistency point.
+// so it watches the instance's bootstrap init container, which runs the recovery, to its outcome:
+//   - The kubelet retries a failed init container, so it eventually exits successfully once an
+//     attempt reaches the target; the instance then starts as primary and the cluster becomes ready.
+//   - If it fails recoveryAttempts times, the target is taken as unreachable from archived WAL (an
+//     idle source), so this returns ErrRecoveryTargetNotReached and the caller falls back to the
+//     consistency point.
 //
-// Watching the Job's terminal condition is unambiguous — a completed Job promoted, a failed Job gave
-// up — unlike the cluster status (which doesn't surface the reason) or a one-shot pod check (which
-// can't tell an idle retry from a slow replay). The terminal state is observed even if CNPG garbage
-// collects the Job afterwards, since the delete watch event still carries the Job's final state.
+// The init container's own exit status is unambiguous, unlike the cluster status (CNPG flags the
+// cluster unrecoverable after the first failed attempt, and doesn't surface the reason) or a one-shot
+// pod check (which can't tell an idle retry from a slow replay).
+//
+// This requires CNPG 1.31 or later, which bootstraps instances in an init container instead of a
+// separate Job.
 func (p *Provider) waitForCloneRecovery(ctx *contexts.Context, namespace, newClusterName string, opts CloneClusterOptions) (*apiv1.Cluster, error) {
 	if opts.RecoveryTargetTime != "" {
-		// The recovery Job's name isn't known ahead of time, so select it by the cluster + jobRole labels.
-		jobSelector := fmt.Sprintf("%s=%s,%s", utils.ClusterLabelName, newClusterName, utils.JobRoleLabelName)
-		_, err := p.coreClient.WaitForJobCompletion(ctx.Child(), namespace, "", core.WaitForJobCompletionOpts{MaxWaitTime: opts.WaitForClusterTimeout, LabelSelector: jobSelector})
+		podSelector := fmt.Sprintf("%s=%s,%s=%s", utils.ClusterLabelName, newClusterName, utils.PodRoleLabelName, utils.PodRoleInstance)
+		_, err := p.coreClient.WaitForInitContainerCompletion(ctx.Child(), namespace, core.WaitForInitContainerCompletionOpts{
+			MaxWaitTime:   opts.WaitForClusterTimeout,
+			LabelSelector: podSelector,
+			ContainerName: bootstrapContainerName,
+			MaxFailures:   recoveryAttempts,
+		})
 		if err != nil {
-			// A failed recovery Job means the target wasn't reachable from archived WAL.
-			if errors.Is(err, core.ErrJobFailed) {
+			// Repeated failures mean the target wasn't reachable from archived WAL.
+			if errors.Is(err, core.ErrInitContainerFailed) {
 				return nil, ErrRecoveryTargetNotReached
 			}
 
-			return nil, trace.Wrap(err, "failed waiting for the recovery job of cluster %q", helpers.FullNameStr(namespace, newClusterName))
+			return nil, trace.Wrap(err, "failed waiting for the recovery of cluster %q", helpers.FullNameStr(namespace, newClusterName))
 		}
 	}
 

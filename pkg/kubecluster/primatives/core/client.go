@@ -6,7 +6,6 @@ import (
 	"github.com/gravitational/trace"
 	"github.com/solidDoWant/backup-tool/pkg/contexts"
 	"github.com/solidDoWant/backup-tool/pkg/kubecluster/helpers"
-	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	discoveryv1 "k8s.io/api/discovery/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -21,8 +20,7 @@ type ClientInterface interface {
 	WaitForReadyPod(ctx *contexts.Context, namespace, name string, opts WaitForReadyPodOpts) (*corev1.Pod, error)
 	DeletePod(ctx *contexts.Context, namespace, name string) error
 	ExecInPod(ctx *contexts.Context, namespace, podName, container string, command []string, stdin io.Reader) (stdout, stderr string, err error)
-	// Jobs
-	WaitForJobCompletion(ctx *contexts.Context, namespace, name string, opts WaitForJobCompletionOpts) (*batchv1.Job, error)
+	WaitForInitContainerCompletion(ctx *contexts.Context, namespace string, opts WaitForInitContainerCompletionOpts) (*corev1.Pod, error)
 	// PVCs
 	CreatePVC(ctx *contexts.Context, namespace, pvcName string, size resource.Quantity, opts CreatePVCOptions) (*corev1.PersistentVolumeClaim, error)
 	GetPVC(ctx *contexts.Context, namespace, name string) (*corev1.PersistentVolumeClaim, error)
